@@ -1,0 +1,13 @@
+[package]
+name = "aevora-core"
+description = "Logika data, statistik, dan render HTML AEVORA Race (tanpa ketergantungan runtime Cloudflare)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[[example]]
+name = "preview"

@@ -1,0 +1,90 @@
+name: Build Rust (worker + client)
+
+# Build ulang artefak WASM setiap kode Rust/CSS berubah, uji, lalu commit hasilnya
+# (_worker.js/ dan app/) supaya Cloudflare Pages langsung bisa deploy tanpa build step.
+# Commit data.json dari server Roblox TIDAK memicu workflow ini.
+on:
+  push:
+    paths:
+      - "crates/**"
+      - "assets/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "scripts/**"
+      - ".github/workflows/build.yml"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  WASM_BINDGEN_VERSION: "0.2.130"
+  WORKER_BUILD_VERSION: "0.9.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-${{ env.WASM_BINDGEN_VERSION }}-${{ env.WORKER_BUILD_VERSION }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Tools
+        run: |
+          command -v worker-build >/dev/null || cargo install worker-build --version "$WORKER_BUILD_VERSION" --locked
+          (wasm-bindgen --version 2>/dev/null | grep -q "$WASM_BINDGEN_VERSION") || cargo install wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --locked --force
+          sudo apt-get update -qq && sudo apt-get install -y -qq binaryen >/dev/null || true
+
+      - name: Unit test (logika, render, keamanan)
+        run: cargo test --locked -p aevora-core -p aevora-worker
+
+      - name: Build WASM
+        run: scripts/build.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Uji end-to-end (wrangler pages dev)
+        run: |
+          scripts/stage.sh
+          npx --yes wrangler@4 pages dev dist --port 8788 --kv RACE_KV --binding SETUP_CODE=kode-setup-uji-ci-123 \
+            --compatibility-date 2025-09-01 > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8788/api/health >/dev/null && break; sleep 2; done
+          scripts/smoke.sh http://localhost:8788 kode-setup-uji-ci-123 || { tail -80 wrangler.log; exit 1; }
+
+      - name: Commit artefak
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "aevora-build-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A _worker.js app
+          if git diff --cached --quiet; then echo "artefak tidak berubah"; exit 0; fi
+          git commit -m "build: artefak WASM dari ${GITHUB_SHA::7} [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1
