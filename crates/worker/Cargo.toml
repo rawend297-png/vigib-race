@@ -1,0 +1,15 @@
+[package]
+name = "aevora-worker"
+description = "Cloudflare Pages worker (_worker.js) AEVORA Race, ditulis dalam Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+worker = "0.9"
+aevora-core = { path = "../core" }
+serde_json = { version = "1", features = ["preserve_order"] }
+base64 = "0.22"
