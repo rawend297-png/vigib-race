@@ -61,7 +61,7 @@ jobs:
         run: cargo test --locked -p aevora-core -p aevora-worker
 
       - name: Build WASM
-        run: scripts/build.sh
+        run: bash scripts/build.sh
 
       - uses: actions/setup-node@v4
         with:
@@ -69,11 +69,11 @@ jobs:
 
       - name: Uji end-to-end (wrangler pages dev)
         run: |
-          scripts/stage.sh
+          bash scripts/stage.sh
           npx --yes wrangler@4 pages dev dist --port 8788 --kv RACE_KV --binding SETUP_CODE=kode-setup-uji-ci-123 \
             --compatibility-date 2025-09-01 > wrangler.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:8788/api/health >/dev/null && break; sleep 2; done
-          scripts/smoke.sh http://localhost:8788 kode-setup-uji-ci-123 || { tail -80 wrangler.log; exit 1; }
+          bash scripts/smoke.sh http://localhost:8788 kode-setup-uji-ci-123 || { tail -80 wrangler.log; exit 1; }
 
       - name: Commit artefak
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
