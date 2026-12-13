@@ -16,6 +16,7 @@ mkdir -p _worker.js
 cp -R "$OUT"/. _worker.js/
 # wasm-pack/worker-build menaruh .gitignore "*" dan package.json/.tmp: buang supaya artefak bisa di-commit
 rm -rf _worker.js/.gitignore _worker.js/package.json _worker.js/.tmp
+python3 scripts/compat.py _worker.js/index.js
 # entry Pages advanced mode harus _worker.js/index.js
 if [ ! -f _worker.js/index.js ]; then
   if [ -f _worker.js/worker/shim.mjs ]; then

@@ -67,6 +67,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Uji bundler lama (sama dengan build Cloudflare Pages)
+        run: |
+          bash scripts/stage.sh
+          npx --yes wrangler@3 pages functions build dist/_worker.js --outdir /tmp/pfb --compatibility-date 2024-09-01
+
       - name: Uji end-to-end (wrangler pages dev)
         run: |
           bash scripts/stage.sh
