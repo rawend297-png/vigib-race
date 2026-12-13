@@ -64,6 +64,12 @@ c=$(code -X POST -H 'content-type: application/x-www-form-urlencoded' --data 'us
 [ "$c" = 403 ] && pass "POST tanpa Origin ditolak" || fail "POST tanpa Origin -> $c"
 c=$(code -X POST -H "Origin: https://evil.example" -H 'content-type: application/x-www-form-urlencoded' --data 'username=x&password=y' "$BASE/admin/login")
 [ "$c" = 403 ] && pass "POST Origin asing ditolak" || fail "POST Origin asing -> $c"
+c=$(code -X POST -H "Origin: null" -H "Sec-Fetch-Site: cross-site" -H 'content-type: application/x-www-form-urlencoded' --data 'username=x&password=y' "$BASE/admin/login")
+[ "$c" = 403 ] && pass "Origin null dari situs lain ditolak" || fail "Origin null lintas situs -> $c"
+c=$(code -X POST -H "Origin: $ORIGIN" -H "Sec-Fetch-Site: cross-site" -H 'content-type: application/x-www-form-urlencoded' --data 'username=x&password=y' "$BASE/admin/login")
+[ "$c" = 403 ] && pass "Sec-Fetch-Site lintas situs ditolak" || fail "Sec-Fetch-Site lintas situs -> $c"
+c=$(code -X POST -H "Origin: null" -H "Sec-Fetch-Site: same-origin" -H 'content-type: application/x-www-form-urlencoded' --data 'username=x&password=y' "$BASE/admin/login")
+[ "$c" = 401 ] && pass "form browser (Origin null, same-origin) diterima" || fail "Origin null same-origin -> $c"
 c=$(code -X POST -H "Origin: $ORIGIN" -H 'content-type: application/json' --data '{}' "$BASE/admin/login")
 [ "$c" = 400 ] && pass "POST JSON ditolak" || fail "POST JSON -> $c"
 c=$(code -X POST -H "Origin: $ORIGIN" -H 'content-type: application/x-www-form-urlencoded' --data-binary @<(head -c 300000 /dev/zero | tr '\0' 'a') "$BASE/admin/login")

@@ -28,11 +28,19 @@ fn go(path: &str) -> Result<Response> {
     http::redirect(path, Kind::Admin, &[])
 }
 
+/// Tolak POST dari situs lain. `Origin` harus sama persis; kalau browser mengirim `Origin: null`
+/// atau tidak mengirimnya sama sekali, pakai `Sec-Fetch-Site` (header yang tidak bisa dipalsukan
+/// oleh halaman web) dan wajib bernilai `same-origin`.
 fn same_origin(req: &Request, url: &Url) -> bool {
     let expected = url.origin().ascii_serialization();
+    let site = req.headers().get("sec-fetch-site").ok().flatten();
+    if site.as_deref().is_some_and(|s| s != "same-origin" && s != "none") {
+        return false;
+    }
     match req.headers().get("origin").ok().flatten() {
-        Some(o) => o == expected,
-        None => req.headers().get("sec-fetch-site").ok().flatten().as_deref() == Some("same-origin"),
+        Some(o) if o == expected => true,
+        Some(o) if o != "null" => false,
+        _ => site.as_deref() == Some("same-origin"),
     }
 }
 

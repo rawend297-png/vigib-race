@@ -80,6 +80,14 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://localhost:8788/api/health >/dev/null && break; sleep 2; done
           bash scripts/smoke.sh http://localhost:8788 kode-setup-uji-ci-123 || { tail -80 wrangler.log; exit 1; }
 
+      - name: Uji panel admin di browser sungguhan (Chromium)
+        run: |
+          pip install -q playwright && python3 -m playwright install --with-deps chromium >/dev/null
+          npx --yes wrangler@4 pages dev dist --port 8799 --persist-to /tmp/kv-browser --kv RACE_KV \
+            --binding SETUP_CODE=kode-setup-browser-456 --compatibility-date 2025-09-01 > wrangler-b.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8799/api/health >/dev/null && break; sleep 2; done
+          python3 scripts/browser_test.py http://localhost:8799 kode-setup-browser-456 || { tail -60 wrangler-b.log; exit 1; }
+
       - name: Commit artefak
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |

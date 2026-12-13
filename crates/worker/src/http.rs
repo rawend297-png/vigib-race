@@ -37,7 +37,9 @@ pub fn base_headers(kind: Kind) -> Headers {
         }
         Kind::Admin => {
             set("content-security-policy", CSP);
-            set("referrer-policy", "no-referrer");
+            // "same-origin": tidak membocorkan URL admin ke situs lain, tapi browser tetap mengirim
+            // header Origin yang benar saat form dikirim (dengan "no-referrer" Origin menjadi "null")
+            set("referrer-policy", "same-origin");
             set("cache-control", "no-store, max-age=0");
             set("x-robots-tag", "noindex, nofollow");
         }
